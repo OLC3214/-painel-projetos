@@ -3,15 +3,24 @@ import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
 import { normalizeProject } from "@/lib/projectInput";
 import { readJson } from "@/lib/http";
+import { serializeProject } from "@/lib/access";
+
+const withRelations = {
+  owner: true,
+  members: { include: { user: true } },
+};
 
 export async function GET() {
   const userId = await getUserId();
   if (!userId) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   const projects = await prisma.project.findMany({
-    where: { ownerId: userId },
+    where: {
+      OR: [{ ownerId: userId }, { members: { some: { userId } } }],
+    },
+    include: withRelations,
     orderBy: { updatedAt: "desc" },
   });
-  return NextResponse.json(projects);
+  return NextResponse.json(projects.map((p) => serializeProject(p, userId)));
 }
 
 export async function POST(req) {
@@ -19,6 +28,9 @@ export async function POST(req) {
   if (!userId) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   const { data, error } = normalizeProject(await readJson(req));
   if (error) return NextResponse.json({ error }, { status: 400 });
-  const project = await prisma.project.create({ data: { ...data, ownerId: userId } });
-  return NextResponse.json(project);
+  const project = await prisma.project.create({
+    data: { ...data, ownerId: userId },
+    include: withRelations,
+  });
+  return NextResponse.json(serializeProject(project, userId));
 }

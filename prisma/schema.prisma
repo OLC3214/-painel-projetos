@@ -14,7 +14,8 @@ model User {
   name      String
   password  String
   createdAt DateTime @default(now())
-  projects  Project[]
+  projects  Project[]        @relation("owned")
+  shared    ProjectMember[]
 }
 
 model Project {
@@ -36,6 +37,23 @@ model Project {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner   User   @relation("owned", fields: [ownerId], references: [id], onDelete: Cascade)
   ownerId String
+
+  members ProjectMember[]
+
+  // IDs dos usuários (dono + membros) que já confirmaram a exclusão.
+  // O projeto só é apagado quando todos com acesso confirmam.
+  deleteVotes String[] @default([])
+}
+
+model ProjectMember {
+  id        String   @id @default(cuid())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
 }

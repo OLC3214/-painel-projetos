@@ -21,6 +21,9 @@ model User {
 model Project {
   id        String   @id @default(cuid())
   name      String
+
+  // Código de acesso: quem tiver o código pode entrar no projeto como membro.
+  joinCode  String   @unique
   // "DONE" (feito) ou "IN_PROGRESS" (em desenvolvimento)
   status    String   @default("IN_PROGRESS")
 

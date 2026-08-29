@@ -26,6 +26,7 @@ async function main() {
         clientCount: 3,
         paymentDay: 5,
         ownerId: user.id,
+        joinCode: "ANALOJA1",
       },
       {
         name: "App de Agendamento",
@@ -34,6 +35,7 @@ async function main() {
         currentStep: "Tela de login pronta, faltando integração com o calendário",
         nextSteps: "Integrar Google Calendar\nTela de confirmação\nDeploy",
         ownerId: user.id,
+        joinCode: "AGENDA01",
       },
     ],
   });

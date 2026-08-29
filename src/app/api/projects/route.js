@@ -4,6 +4,7 @@ import { getUserId } from "@/lib/auth";
 import { normalizeProject } from "@/lib/projectInput";
 import { readJson } from "@/lib/http";
 import { serializeProject } from "@/lib/access";
+import { uniqueCode } from "@/lib/code";
 
 const withRelations = {
   owner: true,
@@ -29,7 +30,7 @@ export async function POST(req) {
   const { data, error } = normalizeProject(await readJson(req));
   if (error) return NextResponse.json({ error }, { status: 400 });
   const project = await prisma.project.create({
-    data: { ...data, ownerId: userId },
+    data: { ...data, ownerId: userId, joinCode: await uniqueCode(prisma) },
     include: withRelations,
   });
   return NextResponse.json(serializeProject(project, userId));

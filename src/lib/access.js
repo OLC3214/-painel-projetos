@@ -38,6 +38,7 @@ export function serializeProject(p, viewerId) {
     updatedAt: p.updatedAt,
     ownerId: p.ownerId,
     isOwner: p.ownerId === viewerId,
+    joinCode: p.joinCode,
     owner: p.owner ? { id: p.owner.id, name: p.owner.name, email: p.owner.email } : null,
     members: (p.members || []).map((m) => ({
       userId: m.userId,

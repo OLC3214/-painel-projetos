@@ -8,6 +8,7 @@ export default function Dashboard({ user, initialProjects }) {
   const [projects, setProjects] = useState(initialProjects);
   const [editing, setEditing] = useState(null); // projeto ou "new" ou null
   const [shareOpen, setShareOpen] = useState(null); // id do projeto
+  const [joinOpen, setJoinOpen] = useState(false);
 
   const feitos = useMemo(
     () => projects.filter((p) => p.status === "DONE"),
@@ -109,11 +110,27 @@ export default function Dashboard({ user, initialProjects }) {
           <button className="small" onClick={() => setEditing("new")}>
             + Novo projeto
           </button>
+          <button
+            className="small secondary"
+            onClick={() => setJoinOpen((v) => !v)}
+          >
+            Entrar com código
+          </button>
           <button className="small secondary" onClick={logout}>
             Sair
           </button>
         </div>
       </div>
+
+      {joinOpen && (
+        <JoinBox
+          onClose={() => setJoinOpen(false)}
+          onJoined={() => {
+            setJoinOpen(false);
+            reload();
+          }}
+        />
+      )}
 
       {editing && (
         <ProjectForm
@@ -225,8 +242,31 @@ function ShareBox({ p, onChange }) {
     onChange();
   }
 
+  async function regenerate() {
+    if (!confirm("Gerar um novo código? O código atual deixa de funcionar.")) return;
+    await fetch(`/api/projects/${p.id}/code`, { method: "POST" });
+    onChange();
+  }
+
+  function copyCode() {
+    navigator.clipboard?.writeText(p.joinCode).catch(() => {});
+  }
+
   return (
     <div className="card" style={{ marginTop: 8, background: "rgba(0,0,0,0.03)" }}>
+      <p className="meta">
+        <strong>Código de acesso:</strong>{" "}
+        <code style={{ fontSize: "1.1em", letterSpacing: 1 }}>{p.joinCode}</code>{" "}
+        <button className="small secondary" onClick={copyCode}>
+          copiar
+        </button>{" "}
+        <button className="small secondary" onClick={regenerate}>
+          gerar novo
+        </button>
+      </p>
+      <p className="muted">
+        Quem tiver esse código pode entrar no projeto em “Entrar com código”.
+      </p>
       <p className="meta">
         <strong>Com acesso:</strong>
       </p>
@@ -262,5 +302,48 @@ function ShareBox({ p, onChange }) {
       </form>
       {erro && <p className="error">{erro}</p>}
     </div>
+  );
+}
+
+function JoinBox({ onClose, onJoined }) {
+  const [code, setCode] = useState("");
+  const [erro, setErro] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setErro("");
+    setBusy(true);
+    const res = await fetch("/api/projects/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    setBusy(false);
+    if (res.ok) onJoined();
+    else {
+      const d = await res.json().catch(() => ({}));
+      setErro(d.error || "Não foi possível entrar.");
+    }
+  }
+
+  return (
+    <form className="card" onSubmit={submit} style={{ marginBottom: 24 }}>
+      <h3>Entrar com código</h3>
+      <label>Código de acesso do projeto</label>
+      <input
+        value={code}
+        onChange={(e) => setCode(e.target.value.toUpperCase())}
+        placeholder="Ex.: A1B2C3D4"
+        required
+      />
+      {erro && <p className="error">{erro}</p>}
+      <div className="card-actions">
+        <button disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
+        <button type="button" className="secondary" onClick={onClose}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }

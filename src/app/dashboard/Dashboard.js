@@ -83,6 +83,20 @@ export default function Dashboard({ user, initialProjects }) {
   function CardMeta({ p }) {
     return (
       <>
+        {p.joinCode && (
+          <p className="meta">
+            Código de acesso:{" "}
+            <code style={{ fontSize: "1.05em", letterSpacing: 1 }}>
+              {p.joinCode}
+            </code>{" "}
+            <button
+              className="small secondary"
+              onClick={() => navigator.clipboard?.writeText(p.joinCode).catch(() => {})}
+            >
+              copiar
+            </button>
+          </p>
+        )}
         {!p.isOwner && p.owner && (
           <p className="meta">
             Compartilhado por <strong>{p.owner.name}</strong>

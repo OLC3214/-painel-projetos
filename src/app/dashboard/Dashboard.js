@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ProjectForm from "./ProjectForm";
+import { Icon } from "./icons";
 
 const brl = (n) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
@@ -16,6 +17,15 @@ const gitLabel = (url) => {
     return url;
   }
 };
+
+const initials = (name) =>
+  (name || "?")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join("")
+    .toUpperCase();
 
 export default function Dashboard({ user, initialProjects }) {
   const router = useRouter();
@@ -98,43 +108,61 @@ export default function Dashboard({ user, initialProjects }) {
         <div className="card-title">
           <span className="name">{p.name}</span>
           {p.status === "DONE" ? (
-            <span className="badge done">Feito</span>
+            <span className="badge done">
+              <Icon.Check size={12} /> Feito
+            </span>
           ) : (
             <span className="badge prog">{p.progress ?? 0}%</span>
           )}
-          {!p.isOwner && <span className="badge shared">Compartilhado</span>}
+          {!p.isOwner && (
+            <span className="badge shared">
+              <Icon.Users size={12} /> Compartilhado
+            </span>
+          )}
         </div>
 
         {p.status === "IN_PROGRESS" && (
-          <div className="bar">
-            <span style={{ width: `${p.progress ?? 0}%` }} />
+          <div className="progress-wrap">
+            <div className="bar">
+              <span style={{ width: `${p.progress ?? 0}%` }} />
+            </div>
+            <span className="pct">{p.progress ?? 0}%</span>
           </div>
         )}
 
         <div className="databox">
           <div className="kv">
-            <span>Código:</span>
+            <span className="kv-label">
+              <Icon.Key size={13} /> Código
+            </span>
             <code>{p.joinCode}</code>
             <button
-              className="small ghost"
+              className="icon"
+              title="Copiar código"
               onClick={() =>
                 navigator.clipboard?.writeText(p.joinCode).catch(() => {})
               }
             >
-              copiar
+              <Icon.Copy size={14} />
             </button>
           </div>
           {p.gitUrl && (
             <div className="kv">
-              <span>Git:</span>
+              <span className="kv-label">
+                <Icon.Link size={13} /> Git
+              </span>
               <a href={p.gitUrl} target="_blank" rel="noreferrer">
                 {gitLabel(p.gitUrl)}
               </a>
+              <Icon.ExternalLink size={12} />
             </div>
           )}
           {!p.isOwner && p.owner && (
             <div className="kv">
-              Compartilhado por <strong>{p.owner.name}</strong>
+              <span className="kv-label">
+                <Icon.Users size={13} /> Dono
+              </span>
+              <strong>{p.owner.name}</strong>
             </div>
           )}
         </div>
@@ -161,32 +189,34 @@ export default function Dashboard({ user, initialProjects }) {
           <>
             <div>
               <p className="section-label">
-                Clientes ({p.clients?.length || 0})
+                <Icon.Users size={12} /> Clientes ({p.clients?.length || 0})
               </p>
               {p.clients?.length ? (
                 <>
-                  <table className="clients">
-                    <thead>
-                      <tr>
-                        <th>Nome</th>
-                        <th>Contato</th>
-                        <th>Dia</th>
-                        <th className="amount">Valor</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {p.clients.map((c) => (
-                        <tr key={c.id}>
-                          <td>{c.name}</td>
-                          <td>{c.contact || "—"}</td>
-                          <td>{c.paymentDay ? `dia ${c.paymentDay}` : "—"}</td>
-                          <td className="amount">
-                            {c.amount != null ? brl(c.amount) : "—"}
-                          </td>
+                  <div className="table-wrap">
+                    <table className="clients">
+                      <thead>
+                        <tr>
+                          <th>Nome</th>
+                          <th>Contato</th>
+                          <th>Pagamento</th>
+                          <th className="amount">Valor</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {p.clients.map((c) => (
+                          <tr key={c.id}>
+                            <td>{c.name}</td>
+                            <td>{c.contact || "—"}</td>
+                            <td>{c.paymentDay ? `dia ${c.paymentDay}` : "—"}</td>
+                            <td className="amount">
+                              {c.amount != null ? brl(c.amount) : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   {totalMensal > 0 && (
                     <div className="clients-total">
                       <span>Total mensal</span>
@@ -202,7 +232,8 @@ export default function Dashboard({ user, initialProjects }) {
             {p.improvements?.length > 0 && (
               <div>
                 <p className="section-label">
-                  Melhorias ({p.improvements.filter((i) => i.done).length}/
+                  <Icon.Wrench size={12} /> Melhorias (
+                  {p.improvements.filter((i) => i.done).length}/
                   {p.improvements.length})
                 </p>
                 <ul className="checklist">
@@ -234,19 +265,18 @@ export default function Dashboard({ user, initialProjects }) {
           </p>
         )}
 
-        {shareOpen === p.id && (
-          <ShareBox p={p} onChange={reload} />
-        )}
+        {shareOpen === p.id && <ShareBox p={p} onChange={reload} />}
 
         <div className="card-actions">
-          <button className="small secondary" onClick={() => setEditing(p)}>
-            Editar
+          <button className="small ghost" onClick={() => setEditing(p)}>
+            <Icon.Edit size={13} /> Editar
           </button>
           <button
-            className="small secondary"
+            className="small ghost"
             onClick={() => setShareOpen(shareOpen === p.id ? null : p.id)}
           >
-            Compartilhar{p.members?.length ? ` (${p.members.length})` : ""}
+            <Icon.Share size={13} /> Compartilhar
+            {p.members?.length ? ` (${p.members.length})` : ""}
           </button>
           {p.iVotedDelete ? (
             <button className="small ghost" onClick={() => cancelRemove(p)}>
@@ -254,7 +284,7 @@ export default function Dashboard({ user, initialProjects }) {
             </button>
           ) : (
             <button className="small danger" onClick={() => remove(p)}>
-              Excluir
+              <Icon.Trash size={13} /> Excluir
             </button>
           )}
         </div>
@@ -267,15 +297,16 @@ export default function Dashboard({ user, initialProjects }) {
       <header className="app-header">
         <div className="inner">
           <div className="brand">
-            <span className="dot" />
+            <span className="logo">
+              <Icon.Folder size={16} />
+            </span>
             Painel de Projetos
           </div>
-          <div className="toolbar">
-            <span className="muted" style={{ alignSelf: "center" }}>
-              {user.name}
-            </span>
+          <div className="header-user">
+            <span className="who">{user.name}</span>
+            <span className="avatar">{initials(user.name)}</span>
             <button className="small ghost" onClick={logout}>
-              Sair
+              <Icon.Logout size={13} /> Sair
             </button>
           </div>
         </div>
@@ -283,16 +314,19 @@ export default function Dashboard({ user, initialProjects }) {
 
       <div className="container">
         <div className="topbar">
-          <h1>Seus projetos</h1>
+          <div>
+            <h1>Seus projetos</h1>
+            <p className="subtitle">
+              {projects.length} no total · {emDev.length} em desenvolvimento ·{" "}
+              {feitos.length} feitos
+            </p>
+          </div>
           <div className="toolbar">
-            <button className="small" onClick={() => setEditing("new")}>
-              + Novo projeto
+            <button className="small secondary" onClick={() => setJoinOpen((v) => !v)}>
+              <Icon.Key size={13} /> Entrar com código
             </button>
-            <button
-              className="small secondary"
-              onClick={() => setJoinOpen((v) => !v)}
-            >
-              Entrar com código
+            <button className="small" onClick={() => setEditing("new")}>
+              <Icon.Plus size={14} /> Novo projeto
             </button>
           </div>
         </div>
@@ -319,7 +353,10 @@ export default function Dashboard({ user, initialProjects }) {
         )}
 
         <div className="section-head">
-          <h2>🚧 Em desenvolvimento</h2>
+          <span className="ico">
+            <Icon.Wrench size={15} />
+          </span>
+          <h2>Em desenvolvimento</h2>
           <span className="count-pill">{emDev.length}</span>
         </div>
         {emDev.length === 0 ? (
@@ -333,7 +370,10 @@ export default function Dashboard({ user, initialProjects }) {
         )}
 
         <div className="section-head">
-          <h2>✅ Projetos feitos</h2>
+          <span className="ico">
+            <Icon.CheckCircle size={15} />
+          </span>
+          <h2>Projetos feitos</h2>
           <span className="count-pill">{feitos.length}</span>
         </div>
         {feitos.length === 0 ? (
@@ -392,28 +432,27 @@ function ShareBox({ p, onChange }) {
   return (
     <div className="databox">
       <div className="kv">
-        <span>Código de acesso:</span>
+        <span className="kv-label">
+          <Icon.Key size={13} /> Código de acesso
+        </span>
         <code>{p.joinCode}</code>
         <button className="small ghost" onClick={regenerate}>
-          gerar novo
+          <Icon.RefreshCw size={12} /> gerar novo
         </button>
       </div>
       <p className="muted">
         Quem tiver esse código pode entrar pelo botão “Entrar com código”.
       </p>
       <p className="section-label" style={{ margin: 0 }}>
-        Com acesso
+        <Icon.Users size={12} /> Com acesso
       </p>
       <ul className="steps">
         <li>{p.owner ? `${p.owner.name} — dono` : "Dono"}</li>
         {(p.members || []).map((m) => (
           <li key={m.userId}>
             {m.name} ({m.email}){" "}
-            <button
-              className="small ghost"
-              onClick={() => removeMember(m.userId)}
-            >
-              remover
+            <button className="icon" title="Remover" onClick={() => removeMember(m.userId)}>
+              <Icon.X size={13} />
             </button>
           </li>
         ))}

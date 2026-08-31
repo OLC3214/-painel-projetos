@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Icon } from "./icons";
 
 const emptyClient = () => ({ name: "", contact: "", paymentDay: "", amount: "" });
 const emptyImp = () => ({ id: null, text: "", done: false });
@@ -115,7 +116,9 @@ export default function ProjectForm({ project, onClose, onSaved }) {
       ) : (
         <>
           <div className="divider" />
-          <p className="section-label">Clientes</p>
+          <p className="section-label">
+            <Icon.Users size={12} /> Clientes
+          </p>
           {clients.map((c, i) => (
             <div className="subrow" key={i}>
               <input
@@ -146,12 +149,13 @@ export default function ProjectForm({ project, onClose, onSaved }) {
               />
               <button
                 type="button"
-                className="x"
+                className="icon"
+                title="Remover cliente"
                 onClick={() =>
                   setClients((cs) => cs.filter((_, idx) => idx !== i))
                 }
               >
-                ✕
+                <Icon.X size={14} />
               </button>
             </div>
           ))}
@@ -160,11 +164,13 @@ export default function ProjectForm({ project, onClose, onSaved }) {
             className="small secondary"
             onClick={() => setClients((cs) => [...cs, emptyClient()])}
           >
-            + adicionar cliente
+            <Icon.Plus size={13} /> adicionar cliente
           </button>
 
           <div className="divider" />
-          <p className="section-label">Melhorias (pós-entrega)</p>
+          <p className="section-label">
+            <Icon.Wrench size={12} /> Melhorias (pós-entrega)
+          </p>
           {improvements.map((v, i) => (
             <div className="imp-row" key={v.id || i}>
               <input
@@ -180,12 +186,13 @@ export default function ProjectForm({ project, onClose, onSaved }) {
               />
               <button
                 type="button"
-                className="x"
+                className="icon"
+                title="Remover melhoria"
                 onClick={() =>
                   setImprovements((is) => is.filter((_, idx) => idx !== i))
                 }
               >
-                ✕
+                <Icon.X size={14} />
               </button>
             </div>
           ))}
@@ -194,7 +201,7 @@ export default function ProjectForm({ project, onClose, onSaved }) {
             className="small secondary"
             onClick={() => setImprovements((is) => [...is, emptyImp()])}
           >
-            + adicionar melhoria
+            <Icon.Plus size={13} /> adicionar melhoria
           </button>
         </>
       )}

@@ -3,11 +3,25 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ProjectForm from "./ProjectForm";
 
+const brl = (n) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+    n || 0
+  );
+
+const gitLabel = (url) => {
+  try {
+    const u = new URL(url);
+    return u.host.replace(/^www\./, "") + u.pathname.replace(/\/$/, "");
+  } catch {
+    return url;
+  }
+};
+
 export default function Dashboard({ user, initialProjects }) {
   const router = useRouter();
   const [projects, setProjects] = useState(initialProjects);
-  const [editing, setEditing] = useState(null); // projeto ou "new" ou null
-  const [shareOpen, setShareOpen] = useState(null); // id do projeto
+  const [editing, setEditing] = useState(null); // projeto | "new" | null
+  const [shareOpen, setShareOpen] = useState(null); // id
   const [joinOpen, setJoinOpen] = useState(false);
 
   const feitos = useMemo(
@@ -24,29 +38,43 @@ export default function Dashboard({ user, initialProjects }) {
     if (res.ok) setProjects(await res.json());
   }
 
+  function patchProject(updated) {
+    setProjects((ps) => ps.map((p) => (p.id === updated.id ? updated : p)));
+  }
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
   }
 
+  async function toggleImprovement(projectId, imp) {
+    const res = await fetch(
+      `/api/projects/${projectId}/improvements/${imp.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done: !imp.done }),
+      }
+    );
+    if (res.ok) patchProject(await res.json());
+  }
+
   async function remove(p) {
     const total = 1 + (p.members?.length || 0);
     const msg =
       total > 1
-        ? `Excluir "${p.name}"? A exclusão só acontece quando todos os ${total} com acesso confirmarem.`
+        ? `Excluir "${p.name}"? Só é excluído quando todos os ${total} com acesso confirmarem.`
         : `Excluir "${p.name}"?`;
     if (!confirm(msg)) return;
     const res = await fetch(`/api/projects/${p.id}`, { method: "DELETE" });
     const d = await res.json().catch(() => ({}));
-    if (d.deleted) {
-      alert("Projeto excluído.");
-    } else if (d.deleted === false) {
+    if (d.deleted) alert("Projeto excluído.");
+    else if (d.deleted === false)
       alert(
         `Confirmação registrada (${d.confirmed}/${d.needed}). ` +
           `O projeto será excluído quando todos confirmarem.`
       );
-    }
     reload();
   }
 
@@ -55,171 +83,270 @@ export default function Dashboard({ user, initialProjects }) {
     reload();
   }
 
-  function CardActions({ p }) {
-    return (
-      <div className="card-actions">
-        <button className="small secondary" onClick={() => setEditing(p)}>
-          Editar
-        </button>
-        <button
-          className="small secondary"
-          onClick={() => setShareOpen(shareOpen === p.id ? null : p.id)}
-        >
-          Compartilhar{p.members?.length ? ` (${p.members.length})` : ""}
-        </button>
-        {p.iVotedDelete ? (
-          <button className="small" onClick={() => cancelRemove(p)}>
-            Cancelar exclusão
-          </button>
-        ) : (
-          <button className="small danger" onClick={() => remove(p)}>
-            Excluir
-          </button>
-        )}
-      </div>
+  function ProjectCard({ p }) {
+    const steps = (p.nextSteps || "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const totalMensal = (p.clients || []).reduce(
+      (s, c) => s + (c.amount || 0),
+      0
     );
-  }
 
-  function CardMeta({ p }) {
     return (
-      <>
-        {p.joinCode && (
-          <p className="meta">
-            Código de acesso:{" "}
-            <code style={{ fontSize: "1.05em", letterSpacing: 1 }}>
-              {p.joinCode}
-            </code>{" "}
+      <div className="card project-card">
+        <div className="card-title">
+          <span className="name">{p.name}</span>
+          {p.status === "DONE" ? (
+            <span className="badge done">Feito</span>
+          ) : (
+            <span className="badge prog">{p.progress ?? 0}%</span>
+          )}
+          {!p.isOwner && <span className="badge shared">Compartilhado</span>}
+        </div>
+
+        {p.status === "IN_PROGRESS" && (
+          <div className="bar">
+            <span style={{ width: `${p.progress ?? 0}%` }} />
+          </div>
+        )}
+
+        <div className="databox">
+          <div className="kv">
+            <span>Código:</span>
+            <code>{p.joinCode}</code>
             <button
-              className="small secondary"
-              onClick={() => navigator.clipboard?.writeText(p.joinCode).catch(() => {})}
+              className="small ghost"
+              onClick={() =>
+                navigator.clipboard?.writeText(p.joinCode).catch(() => {})
+              }
             >
               copiar
             </button>
-          </p>
+          </div>
+          {p.gitUrl && (
+            <div className="kv">
+              <span>Git:</span>
+              <a href={p.gitUrl} target="_blank" rel="noreferrer">
+                {gitLabel(p.gitUrl)}
+              </a>
+            </div>
+          )}
+          {!p.isOwner && p.owner && (
+            <div className="kv">
+              Compartilhado por <strong>{p.owner.name}</strong>
+            </div>
+          )}
+        </div>
+
+        {p.status === "IN_PROGRESS" && (
+          <>
+            <p className="meta">
+              <strong>Onde paramos:</strong> {p.currentStep || "—"}
+            </p>
+            {steps.length > 0 && (
+              <div>
+                <p className="section-label">Passos que faltam</p>
+                <ul className="steps">
+                  {steps.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
-        {!p.isOwner && p.owner && (
-          <p className="meta">
-            Compartilhado por <strong>{p.owner.name}</strong>
-          </p>
+
+        {p.status === "DONE" && (
+          <>
+            <div>
+              <p className="section-label">
+                Clientes ({p.clients?.length || 0})
+              </p>
+              {p.clients?.length ? (
+                <>
+                  <table className="clients">
+                    <thead>
+                      <tr>
+                        <th>Nome</th>
+                        <th>Contato</th>
+                        <th>Dia</th>
+                        <th className="amount">Valor</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.clients.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.name}</td>
+                          <td>{c.contact || "—"}</td>
+                          <td>{c.paymentDay ? `dia ${c.paymentDay}` : "—"}</td>
+                          <td className="amount">
+                            {c.amount != null ? brl(c.amount) : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {totalMensal > 0 && (
+                    <div className="clients-total">
+                      <span>Total mensal</span>
+                      <span>{brl(totalMensal)}</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="muted">Nenhum cliente cadastrado.</p>
+              )}
+            </div>
+
+            {p.improvements?.length > 0 && (
+              <div>
+                <p className="section-label">
+                  Melhorias ({p.improvements.filter((i) => i.done).length}/
+                  {p.improvements.length})
+                </p>
+                <ul className="checklist">
+                  {p.improvements.map((imp) => (
+                    <li key={imp.id}>
+                      <input
+                        type="checkbox"
+                        checked={imp.done}
+                        onChange={() => toggleImprovement(p.id, imp)}
+                      />
+                      <span className={"txt" + (imp.done ? " done" : "")}>
+                        {imp.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
+
+        {p.notes && <p className="muted">{p.notes}</p>}
+
         {p.deletePending && (
           <p className="error">
             Exclusão pendente: {p.deleteVotes.length}/
             {1 + (p.members?.length || 0)} confirmaram
-            {p.iVotedDelete ? " (você já confirmou)" : ""}
+            {p.iVotedDelete ? " — você já confirmou" : ""}
           </p>
         )}
+
         {shareOpen === p.id && (
           <ShareBox p={p} onChange={reload} />
         )}
-      </>
+
+        <div className="card-actions">
+          <button className="small secondary" onClick={() => setEditing(p)}>
+            Editar
+          </button>
+          <button
+            className="small secondary"
+            onClick={() => setShareOpen(shareOpen === p.id ? null : p.id)}
+          >
+            Compartilhar{p.members?.length ? ` (${p.members.length})` : ""}
+          </button>
+          {p.iVotedDelete ? (
+            <button className="small ghost" onClick={() => cancelRemove(p)}>
+              Cancelar exclusão
+            </button>
+          ) : (
+            <button className="small danger" onClick={() => remove(p)}>
+              Excluir
+            </button>
+          )}
+        </div>
+      </div>
     );
   }
 
   return (
-    <div className="container">
-      <div className="topbar">
-        <h1>Olá, {user.name}</h1>
-        <div className="card-actions">
-          <button className="small" onClick={() => setEditing("new")}>
-            + Novo projeto
-          </button>
-          <button
-            className="small secondary"
-            onClick={() => setJoinOpen((v) => !v)}
-          >
-            Entrar com código
-          </button>
-          <button className="small secondary" onClick={logout}>
-            Sair
-          </button>
-        </div>
-      </div>
-
-      {joinOpen && (
-        <JoinBox
-          onClose={() => setJoinOpen(false)}
-          onJoined={() => {
-            setJoinOpen(false);
-            reload();
-          }}
-        />
-      )}
-
-      {editing && (
-        <ProjectForm
-          project={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            reload();
-          }}
-        />
-      )}
-
-      <h2>✅ Projetos feitos ({feitos.length})</h2>
-      {feitos.length === 0 && <p className="muted">Nenhum projeto concluído ainda.</p>}
-      <div className="grid">
-        {feitos.map((p) => (
-          <div className="card project-card" key={p.id}>
-            <h3>
-              {p.name} <span className="badge done">Feito</span>
-              {!p.isOwner && <span className="badge">Compartilhado</span>}
-            </h3>
-            <p className="meta">
-              Clientes: <strong>{p.clientCount ?? "—"}</strong>
-            </p>
-            <p className="meta">
-              Dia de pagamento:{" "}
-              <strong>{p.paymentDay ? `dia ${p.paymentDay}` : "—"}</strong>
-            </p>
-            {p.notes && <p className="muted">{p.notes}</p>}
-            <CardMeta p={p} />
-            <CardActions p={p} />
+    <>
+      <header className="app-header">
+        <div className="inner">
+          <div className="brand">
+            <span className="dot" />
+            Painel de Projetos
           </div>
-        ))}
-      </div>
+          <div className="toolbar">
+            <span className="muted" style={{ alignSelf: "center" }}>
+              {user.name}
+            </span>
+            <button className="small ghost" onClick={logout}>
+              Sair
+            </button>
+          </div>
+        </div>
+      </header>
 
-      <h2>🚧 Em desenvolvimento ({emDev.length})</h2>
-      {emDev.length === 0 && <p className="muted">Nenhum projeto em andamento.</p>}
-      <div className="grid">
-        {emDev.map((p) => {
-          const steps = (p.nextSteps || "")
-            .split("\n")
-            .map((s) => s.trim())
-            .filter(Boolean);
-          return (
-            <div className="card project-card" key={p.id}>
-              <h3>
-                {p.name} <span className="badge prog">{p.progress ?? 0}%</span>
-                {!p.isOwner && <span className="badge">Compartilhado</span>}
-              </h3>
-              <div className="bar">
-                <span style={{ width: `${p.progress ?? 0}%` }} />
-              </div>
-              <p className="meta">
-                <strong>Onde paramos:</strong> {p.currentStep || "—"}
-              </p>
-              {steps.length > 0 && (
-                <>
-                  <p className="meta">
-                    <strong>Passos que faltam:</strong>
-                  </p>
-                  <ul className="steps">
-                    {steps.map((s, i) => (
-                      <li key={i}>{s}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {p.notes && <p className="muted">{p.notes}</p>}
-              <CardMeta p={p} />
-              <CardActions p={p} />
-            </div>
-          );
-        })}
+      <div className="container">
+        <div className="topbar">
+          <h1>Seus projetos</h1>
+          <div className="toolbar">
+            <button className="small" onClick={() => setEditing("new")}>
+              + Novo projeto
+            </button>
+            <button
+              className="small secondary"
+              onClick={() => setJoinOpen((v) => !v)}
+            >
+              Entrar com código
+            </button>
+          </div>
+        </div>
+
+        {joinOpen && (
+          <JoinBox
+            onClose={() => setJoinOpen(false)}
+            onJoined={() => {
+              setJoinOpen(false);
+              reload();
+            }}
+          />
+        )}
+
+        {editing && (
+          <ProjectForm
+            project={editing === "new" ? null : editing}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              reload();
+            }}
+          />
+        )}
+
+        <div className="section-head">
+          <h2>🚧 Em desenvolvimento</h2>
+          <span className="count-pill">{emDev.length}</span>
+        </div>
+        {emDev.length === 0 ? (
+          <p className="empty">Nenhum projeto em andamento.</p>
+        ) : (
+          <div className="grid">
+            {emDev.map((p) => (
+              <ProjectCard key={p.id} p={p} />
+            ))}
+          </div>
+        )}
+
+        <div className="section-head">
+          <h2>✅ Projetos feitos</h2>
+          <span className="count-pill">{feitos.length}</span>
+        </div>
+        {feitos.length === 0 ? (
+          <p className="empty">Nenhum projeto concluído ainda.</p>
+        ) : (
+          <div className="grid">
+            {feitos.map((p) => (
+              <ProjectCard key={p.id} p={p} />
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -262,46 +389,36 @@ function ShareBox({ p, onChange }) {
     onChange();
   }
 
-  function copyCode() {
-    navigator.clipboard?.writeText(p.joinCode).catch(() => {});
-  }
-
   return (
-    <div className="card" style={{ marginTop: 8, background: "rgba(0,0,0,0.03)" }}>
-      <p className="meta">
-        <strong>Código de acesso:</strong>{" "}
-        <code style={{ fontSize: "1.1em", letterSpacing: 1 }}>{p.joinCode}</code>{" "}
-        <button className="small secondary" onClick={copyCode}>
-          copiar
-        </button>{" "}
-        <button className="small secondary" onClick={regenerate}>
+    <div className="databox">
+      <div className="kv">
+        <span>Código de acesso:</span>
+        <code>{p.joinCode}</code>
+        <button className="small ghost" onClick={regenerate}>
           gerar novo
         </button>
-      </p>
+      </div>
       <p className="muted">
-        Quem tiver esse código pode entrar no projeto em “Entrar com código”.
+        Quem tiver esse código pode entrar pelo botão “Entrar com código”.
       </p>
-      <p className="meta">
-        <strong>Com acesso:</strong>
+      <p className="section-label" style={{ margin: 0 }}>
+        Com acesso
       </p>
       <ul className="steps">
-        <li>
-          {p.owner ? `${p.owner.name} (${p.owner.email})` : "Dono"} — dono
-        </li>
+        <li>{p.owner ? `${p.owner.name} — dono` : "Dono"}</li>
         {(p.members || []).map((m) => (
           <li key={m.userId}>
             {m.name} ({m.email}){" "}
             <button
-              className="small danger"
+              className="small ghost"
               onClick={() => removeMember(m.userId)}
-              style={{ marginLeft: 6 }}
             >
               remover
             </button>
           </li>
         ))}
       </ul>
-      <form onSubmit={add} className="row" style={{ alignItems: "end" }}>
+      <form onSubmit={add} className="row" style={{ alignItems: "flex-end" }}>
         <div style={{ flex: 1 }}>
           <label>Compartilhar com (e-mail)</label>
           <input
@@ -342,7 +459,7 @@ function JoinBox({ onClose, onJoined }) {
   }
 
   return (
-    <form className="card" onSubmit={submit} style={{ marginBottom: 24 }}>
+    <form className="card panel" onSubmit={submit}>
       <h3>Entrar com código</h3>
       <label>Código de acesso do projeto</label>
       <input

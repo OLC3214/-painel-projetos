@@ -27,9 +27,8 @@ model Project {
   // "DONE" (feito) ou "IN_PROGRESS" (em desenvolvimento)
   status    String   @default("IN_PROGRESS")
 
-  // Projetos feitos
-  clientCount Int?
-  paymentDay  Int? // dia do mês em que os clientes pagam
+  // Link do repositório Git (qualquer projeto)
+  gitUrl    String?
 
   // Projetos em desenvolvimento
   progress     Int?    // porcentagem 0-100
@@ -43,7 +42,9 @@ model Project {
   owner   User   @relation("owned", fields: [ownerId], references: [id], onDelete: Cascade)
   ownerId String
 
-  members ProjectMember[]
+  members      ProjectMember[]
+  clients      Client[]
+  improvements Improvement[]
 
   // IDs dos usuários (dono + membros) que já confirmaram a exclusão.
   // O projeto só é apagado quando todos com acesso confirmam.
@@ -59,4 +60,29 @@ model ProjectMember {
   createdAt DateTime @default(now())
 
   @@unique([projectId, userId])
+}
+
+model Client {
+  id         String   @id @default(cuid())
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId  String
+  name       String
+  contact    String?  // telefone, e-mail ou WhatsApp
+  paymentDay Int?     // dia do mês (1-31)
+  amount     Float?   // valor mensal em R$
+  createdAt  DateTime @default(now())
+
+  @@index([projectId])
+}
+
+model Improvement {
+  id        String    @id @default(cuid())
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  text      String
+  done      Boolean   @default(false)
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([projectId])
 }

@@ -2,12 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
 import { readJson } from "@/lib/http";
-import { getAccessibleProject, serializeProject } from "@/lib/access";
-
-const withRelations = {
-  owner: true,
-  members: { include: { user: true } },
-};
+import { getAccessibleProject, serializeProject, projectInclude } from "@/lib/access";
 
 /** Adiciona um usuário (por e-mail) ao projeto. Qualquer pessoa com acesso pode. */
 export async function POST(req, { params }) {
@@ -35,7 +30,7 @@ export async function POST(req, { params }) {
 
   const updated = await prisma.project.findUnique({
     where: { id: params.id },
-    include: withRelations,
+    include: projectInclude,
   });
   return NextResponse.json(serializeProject(updated, userId));
 }
@@ -65,7 +60,7 @@ export async function DELETE(req, { params }) {
 
   const updated = await prisma.project.findUnique({
     where: { id: params.id },
-    include: withRelations,
+    include: projectInclude,
   });
   return NextResponse.json(serializeProject(updated, userId));
 }

@@ -1,25 +1,56 @@
 "use client";
 import { useState } from "react";
 
+const emptyClient = () => ({ name: "", contact: "", paymentDay: "", amount: "" });
+const emptyImp = () => ({ id: null, text: "", done: false });
+
 export default function ProjectForm({ project, onClose, onSaved }) {
   const [status, setStatus] = useState(project?.status || "IN_PROGRESS");
+  const [name, setName] = useState(project?.name || "");
+  const [gitUrl, setGitUrl] = useState(project?.gitUrl || "");
+  const [progress, setProgress] = useState(project?.progress ?? 0);
+  const [currentStep, setCurrentStep] = useState(project?.currentStep || "");
+  const [nextSteps, setNextSteps] = useState(project?.nextSteps || "");
+  const [notes, setNotes] = useState(project?.notes || "");
+  const [clients, setClients] = useState(
+    project?.clients?.length
+      ? project.clients.map((c) => ({
+          name: c.name || "",
+          contact: c.contact || "",
+          paymentDay: c.paymentDay ?? "",
+          amount: c.amount ?? "",
+        }))
+      : [emptyClient()]
+  );
+  const [improvements, setImprovements] = useState(
+    project?.improvements?.length
+      ? project.improvements.map((i) => ({ id: i.id, text: i.text, done: i.done }))
+      : []
+  );
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+
+  function setClient(i, patch) {
+    setClients((cs) => cs.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
+  }
+  function setImp(i, patch) {
+    setImprovements((is) => is.map((v, idx) => (idx === i ? { ...v, ...patch } : v)));
+  }
 
   async function onSubmit(e) {
     e.preventDefault();
     setErro("");
     setSalvando(true);
-    const f = new FormData(e.currentTarget);
     const body = {
-      name: f.get("name"),
+      name,
       status,
-      clientCount: f.get("clientCount"),
-      paymentDay: f.get("paymentDay"),
-      progress: f.get("progress"),
-      currentStep: f.get("currentStep"),
-      nextSteps: f.get("nextSteps"),
-      notes: f.get("notes"),
+      gitUrl,
+      progress,
+      currentStep,
+      nextSteps,
+      notes,
+      clients: clients.filter((c) => c.name.trim()),
+      improvements: improvements.filter((i) => i.text.trim()),
     };
     const url = project ? `/api/projects/${project.id}` : "/api/projects";
     const res = await fetch(url, {
@@ -36,58 +67,140 @@ export default function ProjectForm({ project, onClose, onSaved }) {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} style={{ marginBottom: 24 }}>
+    <form className="card panel" onSubmit={onSubmit}>
       <h3>{project ? "Editar projeto" : "Novo projeto"}</h3>
+
       <label>Nome do projeto</label>
-      <input name="name" defaultValue={project?.name || ""} required />
+      <input value={name} onChange={(e) => setName(e.target.value)} required />
 
-      <label>Situação</label>
-      <select value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="IN_PROGRESS">Em desenvolvimento</option>
-        <option value="DONE">Feito</option>
-      </select>
-
-      {status === "DONE" ? (
-        <div className="row">
-          <div>
-            <label>Número de clientes</label>
-            <input
-              name="clientCount"
-              type="number"
-              min="0"
-              defaultValue={project?.clientCount ?? ""}
-            />
-          </div>
-          <div>
-            <label>Dia do pagamento (1-31)</label>
-            <input
-              name="paymentDay"
-              type="number"
-              min="1"
-              max="31"
-              defaultValue={project?.paymentDay ?? ""}
-            />
-          </div>
+      <div className="row">
+        <div>
+          <label>Situação</label>
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="IN_PROGRESS">Em desenvolvimento</option>
+            <option value="DONE">Feito</option>
+          </select>
         </div>
-      ) : (
-        <>
-          <label>Porcentagem concluída (0-100)</label>
+        <div>
+          <label>Link do Git (opcional)</label>
           <input
-            name="progress"
-            type="number"
+            value={gitUrl}
+            onChange={(e) => setGitUrl(e.target.value)}
+            placeholder="github.com/usuario/repo"
+          />
+        </div>
+      </div>
+
+      {status === "IN_PROGRESS" ? (
+        <>
+          <label>Porcentagem concluída ({progress}%)</label>
+          <input
+            type="range"
             min="0"
             max="100"
-            defaultValue={project?.progress ?? 0}
+            value={progress}
+            onChange={(e) => setProgress(Number(e.target.value))}
           />
           <label>Onde paramos</label>
-          <textarea name="currentStep" defaultValue={project?.currentStep || ""} />
+          <textarea
+            value={currentStep}
+            onChange={(e) => setCurrentStep(e.target.value)}
+          />
           <label>Passos que faltam (um por linha)</label>
-          <textarea name="nextSteps" defaultValue={project?.nextSteps || ""} />
+          <textarea
+            value={nextSteps}
+            onChange={(e) => setNextSteps(e.target.value)}
+          />
+        </>
+      ) : (
+        <>
+          <div className="divider" />
+          <p className="section-label">Clientes</p>
+          {clients.map((c, i) => (
+            <div className="subrow" key={i}>
+              <input
+                placeholder="Nome"
+                value={c.name}
+                onChange={(e) => setClient(i, { name: e.target.value })}
+              />
+              <input
+                placeholder="Contato (tel / e-mail)"
+                value={c.contact}
+                onChange={(e) => setClient(i, { contact: e.target.value })}
+              />
+              <input
+                type="number"
+                min="1"
+                max="31"
+                placeholder="Dia"
+                value={c.paymentDay}
+                onChange={(e) => setClient(i, { paymentDay: e.target.value })}
+              />
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="R$ /mês"
+                value={c.amount}
+                onChange={(e) => setClient(i, { amount: e.target.value })}
+              />
+              <button
+                type="button"
+                className="x"
+                onClick={() =>
+                  setClients((cs) => cs.filter((_, idx) => idx !== i))
+                }
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="small secondary"
+            onClick={() => setClients((cs) => [...cs, emptyClient()])}
+          >
+            + adicionar cliente
+          </button>
+
+          <div className="divider" />
+          <p className="section-label">Melhorias (pós-entrega)</p>
+          {improvements.map((v, i) => (
+            <div className="imp-row" key={v.id || i}>
+              <input
+                type="checkbox"
+                checked={v.done}
+                onChange={(e) => setImp(i, { done: e.target.checked })}
+              />
+              <input
+                type="text"
+                placeholder="Descrição da melhoria"
+                value={v.text}
+                onChange={(e) => setImp(i, { text: e.target.value })}
+              />
+              <button
+                type="button"
+                className="x"
+                onClick={() =>
+                  setImprovements((is) => is.filter((_, idx) => idx !== i))
+                }
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="small secondary"
+            onClick={() => setImprovements((is) => [...is, emptyImp()])}
+          >
+            + adicionar melhoria
+          </button>
         </>
       )}
 
       <label>Observações (opcional)</label>
-      <textarea name="notes" defaultValue={project?.notes || ""} />
+      <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
 
       {erro && <p className="error">{erro}</p>}
       <div className="card-actions">

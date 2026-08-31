@@ -2,26 +2,33 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
 import { normalizeProject } from "@/lib/projectInput";
+import { writeProjectChildren } from "@/lib/projectWrite";
 import { readJson } from "@/lib/http";
-import { getAccessibleProject, accessUserIds, serializeProject } from "@/lib/access";
-
-const withRelations = {
-  owner: true,
-  members: { include: { user: true } },
-};
+import {
+  getAccessibleProject,
+  accessUserIds,
+  serializeProject,
+  projectInclude,
+} from "@/lib/access";
 
 export async function PUT(req, { params }) {
   const userId = await getUserId();
   if (!userId) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   if (!(await getAccessibleProject(params.id, userId)))
     return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
-  const { data, error } = normalizeProject(await readJson(req));
+  const { data, error, clients, improvements } = normalizeProject(await readJson(req));
   if (error) return NextResponse.json({ error }, { status: 400 });
-  const project = await prisma.project.update({
+
+  await prisma.project.update({
     where: { id: params.id },
     // qualquer edição limpa votos de exclusão pendentes
     data: { ...data, deleteVotes: [] },
-    include: withRelations,
+  });
+  await writeProjectChildren(params.id, { clients, improvements });
+
+  const project = await prisma.project.findUnique({
+    where: { id: params.id },
+    include: projectInclude,
   });
   return NextResponse.json(serializeProject(project, userId));
 }
@@ -44,7 +51,7 @@ export async function DELETE(req, { params }) {
     const updated = await prisma.project.update({
       where: { id: params.id },
       data: { deleteVotes: votes },
-      include: withRelations,
+      include: projectInclude,
     });
     return NextResponse.json({
       deleted: false,
@@ -67,7 +74,7 @@ export async function DELETE(req, { params }) {
   const updated = await prisma.project.update({
     where: { id: params.id },
     data: { deleteVotes: votes },
-    include: withRelations,
+    include: projectInclude,
   });
   return NextResponse.json({
     deleted: false,

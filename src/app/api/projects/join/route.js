@@ -2,12 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
 import { readJson } from "@/lib/http";
-import { serializeProject } from "@/lib/access";
-
-const withRelations = {
-  owner: true,
-  members: { include: { user: true } },
-};
+import { serializeProject, projectInclude } from "@/lib/access";
 
 /** Entrar num projeto usando o código de acesso. Body: { code } */
 export async function POST(req) {
@@ -35,7 +30,7 @@ export async function POST(req) {
 
   const updated = await prisma.project.findUnique({
     where: { id: project.id },
-    include: withRelations,
+    include: projectInclude,
   });
   return NextResponse.json(serializeProject(updated, userId));
 }

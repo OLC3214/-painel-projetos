@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
-import { getAccessibleProject, serializeProject } from "@/lib/access";
+import { getAccessibleProject, serializeProject, projectInclude } from "@/lib/access";
 import { uniqueCode } from "@/lib/code";
-
-const withRelations = {
-  owner: true,
-  members: { include: { user: true } },
-};
 
 /** Gera um novo código de acesso (invalida o anterior). Qualquer membro pode. */
 export async function POST(req, { params }) {
@@ -19,7 +14,7 @@ export async function POST(req, { params }) {
   const updated = await prisma.project.update({
     where: { id: params.id },
     data: { joinCode: await uniqueCode(prisma) },
-    include: withRelations,
+    include: projectInclude,
   });
   return NextResponse.json(serializeProject(updated, userId));
 }

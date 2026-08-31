@@ -2,14 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
 import { normalizeProject } from "@/lib/projectInput";
+import { writeProjectChildren } from "@/lib/projectWrite";
 import { readJson } from "@/lib/http";
-import { serializeProject } from "@/lib/access";
+import { serializeProject, projectInclude } from "@/lib/access";
 import { uniqueCode } from "@/lib/code";
-
-const withRelations = {
-  owner: true,
-  members: { include: { user: true } },
-};
 
 export async function GET() {
   const userId = await getUserId();
@@ -18,7 +14,7 @@ export async function GET() {
     where: {
       OR: [{ ownerId: userId }, { members: { some: { userId } } }],
     },
-    include: withRelations,
+    include: projectInclude,
     orderBy: { updatedAt: "desc" },
   });
   return NextResponse.json(projects.map((p) => serializeProject(p, userId)));
@@ -27,11 +23,17 @@ export async function GET() {
 export async function POST(req) {
   const userId = await getUserId();
   if (!userId) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-  const { data, error } = normalizeProject(await readJson(req));
+  const { data, error, clients, improvements } = normalizeProject(await readJson(req));
   if (error) return NextResponse.json({ error }, { status: 400 });
-  const project = await prisma.project.create({
+
+  const created = await prisma.project.create({
     data: { ...data, ownerId: userId, joinCode: await uniqueCode(prisma) },
-    include: withRelations,
+  });
+  await writeProjectChildren(created.id, { clients, improvements });
+
+  const project = await prisma.project.findUnique({
+    where: { id: created.id },
+    include: projectInclude,
   });
   return NextResponse.json(serializeProject(project, userId));
 }

@@ -1,9 +1,10 @@
-# Painel de Projetos
+# 📊 Painel de Projetos
 
-Site com login para acompanhar projetos **feitos** (nº de clientes + dia de pagamento)
-e **em desenvolvimento** (porcentagem, onde paramos, passos que faltam).
+Sistema web com login para acompanhar projetos de clientes: os **já entregues** (nº de clientes e dia de pagamento) e os **em desenvolvimento** (porcentagem, onde paramos e próximos passos). Projetos podem ser compartilhados com outras pessoas por um código de acesso.
 
-Stack: Next.js 14 (App Router) · Prisma · PostgreSQL · autenticação por cookie (JWT).
+**Tecnologias:** Next.js 14 (App Router) · Prisma · PostgreSQL (Neon) · autenticação por cookie (JWT + bcrypt) · deploy na Vercel
+
+**O que eu fiz:** defini as telas e as regras (login, projetos, membros, código de convite, melhorias por projeto), montei o banco e deixei pronto para publicar na Vercel. Programei com a ajuda do **Claude Code**.
 
 ## Como rodar
 
